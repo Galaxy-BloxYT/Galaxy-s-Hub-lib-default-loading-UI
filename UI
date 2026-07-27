@@ -3,7 +3,7 @@ local Players = game:GetService("Players")
 local ContentProvider = game:GetService("ContentProvider")
 
 -- CONFIGURATIONS FOR YOUR LIB (repost after you got this source and changed the things you wanted to)
-local URL_SCRIPT = "https://raw.githubusercontent.com/Galaxy-BloxYT/Galaxys_Hub_Lib_DEFAULT/refs/heads/main/DEFAULT" -- default script
+
 local ASSET_ID = "rbxassetid://120224592543339" 
 local SOUNDEFFECT = "rbxassetid://6684542570" 
 
@@ -150,11 +150,6 @@ task.spawn(function()
             TweenService:Create(tipLabel, TweenInfo.new(0.5), {TextTransparency = 0}):Play()
             task.wait(4)
         end
-    end)
-
-    -- here, the lib loads :)
-    task.delay(TEMPO_DISPARO, function()
-        pcall(function() loadstring(game:HttpGet(URL_SCRIPT))() end)
     end)
 
     loading.Completed:Wait()
