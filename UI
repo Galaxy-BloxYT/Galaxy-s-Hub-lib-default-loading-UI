@@ -1,6 +1,5 @@
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
-local ContentProvider = game:GetService("ContentProvider")
 
 -- CONFIGURATIONS FOR YOUR LIB (repost after you got this source and changed the things you wanted to)
 
@@ -8,28 +7,25 @@ local ASSET_ID = "rbxassetid://120224592543339"
 local SOUNDEFFECT = "rbxassetid://6684542570" 
 
 -- background music
-local MUSIC = "https://files.catbox.moe/yh4sgr.mp3"
-local BACKGROUNDMUSIC = "GalaxysHub_Background.mp3"
+-- Optional Roblox audio asset, e.g. "rbxassetid://123". Empty disables music.
+local BACKGROUNDMUSIC = ""
 
 local BAR_COLOR = Color3.fromRGB(170, 0, 255)  
 local OUTLINE_COLOR = Color3.fromRGB(170, 0, 255)  
 local TIPS_COLOR  = Color3.fromRGB(190, 100, 255) 
 
 local TOTAL_TIME = 10 
-local UI_NAME = "                                                       "
+local UI_NAME = "GalaxyHubLoadingUI"
 
 
 -- DO NOT DELETE THIS BTW ↓↓
 local pGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-for _, v in pairs(pGui:GetChildren()) do if v.Name == UI_NAME then v:Destroy() end end
+for _, v in pairs(pGui:GetChildren()) do
+    if v:IsA("ScreenGui") and v.Name == UI_NAME then v:Destroy() end
+end
 
 -- 
-local function PrepareBackgroundMusic()
-    if not "BACKGROUNDMUSIC" then
-        local s, data = pcall(function() return game:HttpGet(MUSIC) end)
-        if s then writefile(BACKGROUNDMUSIC, data) end
-    end
-end
+
 
 local TIPS = {
 	"Placeholder",
@@ -91,7 +87,7 @@ barBG.Parent = card
 
 local barFill = Instance.new("Frame")
 barFill.Size = UDim2.new(0, 0, 1, 0)
-barFill.BackgroundColor3 = OUTLINE_COLOR 
+barFill.BackgroundColor3 = BAR_COLOR 
 barFill.BackgroundTransparency = 1 
 barFill.Parent = barBG
 Instance.new("UICorner", barFill)
@@ -109,14 +105,22 @@ tipLabel.TextTransparency = 1
 tipLabel.Parent = card
 
 task.spawn(function()
-    PrepareBackgroundMusic()
-    
-    local bgMusic = Instance.new("Sound")
-    bgMusic.SoundId = getcustomasset(BACKGROUNDMUSIC)
-    bgMusic.Volume = 3
-    bgMusic.Looped = true
-    bgMusic.Parent = screenGui
-    bgMusic:Play()
+    local bgMusic
+    if BACKGROUNDMUSIC ~= "" then
+        local ok, err = pcall(function()
+            bgMusic = Instance.new("Sound")
+            bgMusic.SoundId = BACKGROUNDMUSIC
+            bgMusic.Volume = 0.5
+            bgMusic.Looped = true
+            bgMusic.Parent = screenGui
+            bgMusic:Play()
+        end)
+        if not ok then
+            if bgMusic then bgMusic:Destroy() end
+            bgMusic = nil
+            warn("Loading UI music unavailable:", err)
+        end
+    end
 
     local fadeTime = 1.5
     local fadeInInfo = TweenInfo.new(fadeTime, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
@@ -130,28 +134,37 @@ task.spawn(function()
     TweenService:Create(barFill, fadeInInfo, {BackgroundTransparency = 0}):Play()
     
     task.wait(fadeTime)
+    if not screenGui.Parent then return end
 
     
-    TweenService:Create(logo, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {Size = UDim2.new(0, 130, 0, 130)}):Play()
+    local pulse = TweenService:Create(logo, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {Size = UDim2.new(0, 130, 0, 130)})
+    pulse:Play()
     local loading = TweenService:Create(barFill, TweenInfo.new(TOTAL_TIME, Enum.EasingStyle.Linear), {Size = UDim2.new(1, 0, 1, 0)})
     loading:Play()
 
     
+    local finished = false
     task.spawn(function()
         local lastIndex = nil
-        while screenGui.Parent do
-            local randoIndex
-            repeat randoIndex = math.random(1, #TIPS) until randoIndex ~= lastIndex
+        while screenGui.Parent and not finished and #TIPS > 0 do
+            local randoIndex = math.random(1, #TIPS)
+            if #TIPS > 1 and randoIndex == lastIndex then
+                randoIndex = randoIndex % #TIPS + 1
+            end
             lastIndex = randoIndex
             TweenService:Create(tipLabel, TweenInfo.new(0.5), {TextTransparency = 1}):Play()
             task.wait(0.5)
+            if finished or not screenGui.Parent then break end
             tipLabel.Text = TIPS[randoIndex]
             TweenService:Create(tipLabel, TweenInfo.new(0.5), {TextTransparency = 0}):Play()
             task.wait(4)
         end
     end)
 
-    loading.Completed:Wait()
+    local playbackState = loading.Completed:Wait()
+    finished = true
+    pulse:Cancel()
+    if not screenGui.Parent or playbackState ~= Enum.PlaybackState.Completed then return end
 
     -- you can change the soundid btw
     local sound = Instance.new("Sound", screenGui)
@@ -163,7 +176,9 @@ task.spawn(function()
     local fadeOutTime = 1.5
     local fadeOutInfo = TweenInfo.new(fadeOutTime, Enum.EasingStyle.Sine, Enum.EasingDirection.In)
     
-    TweenService:Create(bgMusic, fadeOutInfo, {Volume = 0}):Play()
+    if bgMusic then
+        TweenService:Create(bgMusic, fadeOutInfo, {Volume = 0}):Play()
+    end
     TweenService:Create(mainFrame, fadeOutInfo, {BackgroundTransparency = 1}):Play()
     TweenService:Create(bgImage, fadeOutInfo, {ImageTransparency = 1}):Play()
     
