@@ -7,8 +7,8 @@ local ASSET_ID = "rbxassetid://120224592543339"
 local SOUNDEFFECT = "rbxassetid://6684542570" 
 
 -- background music
--- Optional Roblox audio asset, e.g. "rbxassetid://123". Empty disables music.
-local BACKGROUNDMUSIC = ""
+local MUSIC = "https://files.catbox.moe/yh4sgr.mp3"
+local BACKGROUNDMUSIC = "GalaxysHub_Background.mp3"
 
 local BAR_COLOR = Color3.fromRGB(170, 0, 255)  
 local OUTLINE_COLOR = Color3.fromRGB(170, 0, 255)  
@@ -106,11 +106,22 @@ tipLabel.Parent = card
 
 task.spawn(function()
     local bgMusic
-    if BACKGROUNDMUSIC ~= "" then
+    local finished = false
+    -- Keep audio preparation independent of the loading animation.
+    task.spawn(function()
         local ok, err = pcall(function()
+            if not isfile(BACKGROUNDMUSIC) then
+                local data = game:HttpGet(MUSIC)
+                if type(data) ~= "string" or #data == 0 then
+                    error("Background music download returned no data")
+                end
+                writefile(BACKGROUNDMUSIC, data)
+            end
+            local soundId = getcustomasset(BACKGROUNDMUSIC)
+            if finished or not screenGui.Parent then return end
             bgMusic = Instance.new("Sound")
-            bgMusic.SoundId = BACKGROUNDMUSIC
-            bgMusic.Volume = 0.5
+            bgMusic.SoundId = soundId
+            bgMusic.Volume = 3
             bgMusic.Looped = true
             bgMusic.Parent = screenGui
             bgMusic:Play()
@@ -120,7 +131,7 @@ task.spawn(function()
             bgMusic = nil
             warn("Loading UI music unavailable:", err)
         end
-    end
+    end)
 
     local fadeTime = 1.5
     local fadeInInfo = TweenInfo.new(fadeTime, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
@@ -143,7 +154,6 @@ task.spawn(function()
     loading:Play()
 
     
-    local finished = false
     task.spawn(function()
         local lastIndex = nil
         while screenGui.Parent and not finished and #TIPS > 0 do
